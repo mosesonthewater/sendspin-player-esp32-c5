@@ -17,7 +17,8 @@ Kompakte Audioplayer-Platine für **ESPHome** und **Sendspin** (Music Assistant)
 
 | Datei | Zweck |
 |---|---|
-| [`firmware/sendspin-platine-dashboard.yaml`](firmware/sendspin-platine-dashboard.yaml) | Hauptkonfiguration für das ESPHome-Dashboard (LAN-exklusiver Betrieb mit WLAN-Fallback, Status-/Störungs-LED, `Restart`-Button) |
+| [`firmware/sendspin-package.yaml`](firmware/sendspin-package.yaml) | Gemeinsames ESPHome-Paket für direkten GitHub-Import (`packages:` + `src4382` via `git`) |
+| [`firmware/sendspin-platine-dashboard.yaml`](firmware/sendspin-platine-dashboard.yaml) | Eigenständige Konfiguration für das ESPHome-Dashboard (LAN-exklusiver Betrieb mit WLAN-Fallback, Status-/Störungs-LED, `Restart`-Button) |
 | [`firmware/sendspin-platine.yaml`](firmware/sendspin-platine.yaml) | Eigenständige Konfiguration mit `secrets.yaml` |
 | [`firmware/sendspin-basis-test.yaml`](firmware/sendspin-basis-test.yaml) | Inbetriebnahme-Test ohne Audio (Netzwerk, LED, BOOT-Taster, I²C-Scan auf `0x70`) |
 | [`firmware/sendspin-c5-wlan-test.yaml`](firmware/sendspin-c5-wlan-test.yaml) | Dualband-WLAN-Test für ein `ESP32-C5-DevKitC-1` |
@@ -40,6 +41,38 @@ Die SMD-Bauteile sind einseitig auf der Oberseite platziert (geeignet für autom
 
 ## Inbetriebnahme (Firmware)
 
+### Schnellstart direkt über GitHub (`packages:`, empfohlen)
+Kein lokales Kopieren von `components/src4382/` oder Basis-Dateien erforderlich – jede Geräte-YAML im ESPHome-Dashboard braucht nur folgende Zeilen:
+
+```yaml
+substitutions:
+  name: sendspin-raumname          # anpassen (nur Kleinbuchstaben, Ziffern und Bindestriche)
+  friendly_name: Sendspin Raumname
+  volume_max: "70%"
+  volume_initial: "30%"
+  # fixed_delay: "2200us"        # optional
+
+packages:
+  sendspin:
+    url: https://github.com/mosesonthewater/sendspin-player-esp32-c5
+    ref: main
+    refresh: 0s
+    files:
+      - firmware/sendspin-package.yaml
+
+api:
+  encryption:
+    key: !secret sendspin_api_key
+  reboot_timeout: 0s
+
+ota:
+  - platform: esphome
+    password: !secret sendspin_ota_password
+```
+
+*(Änderungen im GitHub-Repository werden beim nächsten **Install / Update** im Dashboard automatisch übernommen. `wifi_ssid`, `wifi_password`, `sendspin_api_key` und `sendspin_ota_password` bleiben lokal in `secrets.yaml`.)*
+
+### Manuell (lokal)
 1. **Stufe 1 (Basis-Test):** Neues ESP32-C5-Gerät im ESPHome-Dashboard anlegen, [`firmware/sendspin-basis-test.yaml`](firmware/sendspin-basis-test.yaml) übernehmen (`api`-Schlüssel und `ota`-Passwort eintragen) und initial über USB flashen. Im Log prüfen, dass der I²C-Scan den SRC4382 unter **`0x70`** findet.
 2. **Stufe 2 (Audio):** Ordner `firmware/components/src4382` in das Konfigurationsverzeichnis des Dashboards unter `components/src4382/` kopieren, [`firmware/sendspin-platine-dashboard.yaml`](firmware/sendspin-platine-dashboard.yaml) übernehmen und per OTA installieren. Nach Änderungen an der Komponente die Dateien erneut kopieren.
 
