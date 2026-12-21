@@ -97,6 +97,22 @@ Bei der Hardware-Inbetriebnahme zeigte sich ein **nicht im TI-Datenblatt (`SBFS0
 - **Verifikation:** Alle übrigen Register (`0x03 … 0x30`) lassen sich korrekt schreiben und zurücklesen. Wird `0x01` nur geschrieben und anschließend `0x03` gelesen, bleibt die Konfiguration vollständig erhalten; erst ein nachfolgender Lesezugriff auf `0x01` löscht sämtliche Einstellungen.
 - **Lösung in `firmware/components/src4382`:** Register `0x01` wird ausschließlich beschrieben und nie gelesen. Die zyklische Gesundheitsprüfung (alle `10 s`) erfolgt über Register `0x03`; die Warmstart-Prüfung nutzt `0x03`/`0x05`/`0x07`; beim Rücklesen des Kanalstatus (Seite 2) wird Adresse `0x01` ausgelassen.
 
+## Status-LED (Farb- & Blinkcodes)
+
+Die Status-LED (`D3`, `APA106-F5`) zeigt nach dem Einschalten **15 Minuten** lang den Betriebszustand an und schaltet sich anschließend im Normalbetrieb ab. Bei einer anhaltenden Netzwerkstörung (`> 60 s` ohne LAN und WLAN) blinkt sie auch danach wieder **orange**, bis die Verbindung zurückkehrt (über den Schalter `Status-LED Anzeige (15 min + Störung)` abschaltbar).
+
+| Farbe / Muster | Bedeutung |
+|---|---|
+| **Weiß** (kurz beim Start) | Lebenszeichen beim Booten |
+| **Orange blinkend** (`1 s` an / `1 s` aus) | Kein Netzwerk (sucht LAN/WLAN bzw. Störung `> 60 s`) |
+| **Blau** dauerhaft | Verbunden über **LAN**, bereit |
+| **Cyan** dauerhaft | Verbunden über **WLAN 5 GHz**, bereit |
+| **Magenta** dauerhaft | Verbunden über **WLAN 2,4 GHz**, bereit |
+| **Grün** dauerhaft | **Wiedergabe läuft** (Klinke + Toslink, `DAC aktiv`) |
+| **Türkis** dauerhaft | **Wiedergabe läuft** (nur Toslink, `DAC` stumm) |
+| **Rot blinkend** (`1 s` an / `1 s` aus) | **Stummgeschaltet (`Mute`)** |
+| **Aus** (nach `15 min`) | Normalbetrieb mit aktiver Netzwerkverbindung |
+
 ## Konfigurationstipps
 
 - **`fixed_delay` (`2200us`):** Kompensiert die Gruppenlaufzeit des `SRC4382` (`≈ 2,1 ms`) und des DAC-Filters; bei Bedarf im Multiroom-Betrieb über `static_delay_adjustable: true` in Music Assistant feinabgleichen.
