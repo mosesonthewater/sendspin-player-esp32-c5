@@ -76,6 +76,9 @@ esp32:
   cpu_frequency: 240MHz
   framework:
     type: esp-idf
+    sdkconfig_options:
+      # TCP-Empfangsfenster an den 16-KB-Hardware-Puffer des W5500 anpassen (verhindert Pufferüberläufe und Aussetzer bei LAN-Wiedergabe).
+      CONFIG_LWIP_TCP_WND_DEFAULT: "11488"
 
 psram:
   mode: quad
