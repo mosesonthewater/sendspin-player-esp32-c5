@@ -1,0 +1,114 @@
+# Sendspin-WLAN-Test auf einem nackten ESP32-C5-DevKitC-1 (ohne DAC, ohne Löten)
+#
+# Zweck: vor der Platinenbestellung prüfen, ob der Sendspin-Stream im schwierigsten WLAN-Raum
+# aussetzerfrei ankommt (2,4 + 5 GHz, ein Rechenkern). Die I2S-Pins bleiben unbeschaltet; der Stream
+# läuft trotzdem durch die ganze Kette bis zum I2S-Ausgang.
+#
+# Ablauf: flashen (USB), in Music Assistant als Sendspin-Player wählen, 24 h Musik laufen lassen.
+# Danach im Log/den Sensoren nachsehen: Neustarts (Laufzeit), Verbindungsabbrüche, WLAN-Band/Signal,
+# Meldungen der Sendspin-Komponente zu Pufferleerlauf.
+#
+# Hinweis: Flash/PSRAM des DevKits prüfen (Aufdruck auf dem Modul, z. B. N8R4 = 8 MB Flash, 4 MB PSRAM).
+
+substitutions:
+  name: sendspin-c5-test
+  friendly_name: Sendspin C5 Test
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  min_version: 2026.11.0
+
+esp32:
+  variant: esp32c5
+  flash_size: 8MB
+  cpu_frequency: 240MHz
+  framework:
+    type: esp-idf
+
+psram:
+  mode: quad
+  speed: 80MHz
+
+logger:
+  hardware_uart: USB_SERIAL_JTAG
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+  reboot_timeout: 0s
+
+ota:
+  - platform: esphome
+    encryption: {}
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  # AUTO wie auf der Platine. Für einen reinen 5-GHz-Test 5GHZ eintragen; welches Band tatsächlich
+  # benutzt wird, zeigt der Sensor "WLAN-Band" (Kanal über 14 = 5 GHz).
+  band_mode: AUTO
+  post_connect_roaming: true
+  power_save_mode: none
+
+i2s_audio:
+  - id: i2s_out
+    i2s_lrclk_pin: GPIO24
+    i2s_bclk_pin: GPIO23
+
+speaker:
+  - platform: i2s_audio
+    id: i2s_speaker
+    i2s_audio_id: i2s_out
+    dac_type: external
+    i2s_dout_pin: GPIO25
+    channel: stereo
+    sample_rate: 48000
+    bits_per_sample: 32bit
+    timeout: never
+
+sendspin:
+  task_stack_in_psram: true
+
+media_source:
+  - platform: sendspin
+    id: sendspin_source
+    sample_rate: 48000
+    bits_per_sample: 24
+    codecs: [flac, pcm]
+    task_stack_in_psram: true
+
+media_player:
+  - platform: speaker_source
+    id: player
+    name: None
+    media_pipeline:
+      speaker: i2s_speaker
+      num_channels: 2
+      sources:
+        - sendspin_source
+
+sensor:
+  - platform: wifi_signal
+    name: WLAN-Signal
+    update_interval: 30s
+  - platform: uptime
+    name: Laufzeit
+
+text_sensor:
+  - platform: wifi_info
+    bssid:
+      name: WLAN-Zugangspunkt
+    ssid:
+      name: WLAN-Netz
+  # Belegt das genutzte Band: Kanal über 14 = 5 GHz.
+  - platform: template
+    name: WLAN-Band
+    update_interval: 60s
+    lambda: |-
+      if (!wifi::global_wifi_component->is_connected())
+        return std::string("getrennt");
+      const int ch = wifi::global_wifi_component->get_wifi_channel();
+      char buf[24];
+      snprintf(buf, sizeof(buf), "%s (Kanal %d)", ch > 14 ? "5 GHz" : "2,4 GHz", ch);
+      return std::string(buf);
